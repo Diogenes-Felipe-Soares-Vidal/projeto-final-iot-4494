@@ -1,0 +1,8 @@
+services:
+  api-iot-4494:
+    build: .
+    image: api-iot-4494:v1.0.0
+    container_name: container-iot-4494
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
