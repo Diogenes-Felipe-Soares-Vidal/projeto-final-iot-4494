@@ -2,9 +2,8 @@ from flask import Flask, request, jsonify
 
 app = Flask(__name__)
 
-# Armazenamento em memória para simular o estado do pipeline
-eventos_processados = {}  # event_id -> dados
-dlq = []                  # Dead Letter Queue para eventos inválidos
+eventos_processados = {}
+dlq = []
 logs_pipeline = []
 
 @app.route("/health", methods=["GET"])
@@ -15,7 +14,6 @@ def health():
 def receber_evento():
     dados = request.get_json(silent=True)
     
-    # Validação de entrada (devolve 400 e isola na DLQ)
     if not dados or "event_id" not in dados or "temperatura" not in dados:
         motivo = "Payload inválido: 'event_id' e 'temperatura' são obrigatórios."
         dlq.append({"payload": dados, "erro": motivo})
@@ -34,14 +32,12 @@ def receber_evento():
 
     event_id = str(dados["event_id"])
 
-    # Idempotência: ignora se o event_id já foi processado
     if event_id in eventos_processados:
         msg = f"[4494][IDEMPOTENCIA] Evento duplicado ignorado: {event_id}"
         logs_pipeline.append(msg)
         print(msg, flush=True)
         return jsonify({"status": "duplicado_ignorado", "event_id": event_id}), 200
 
-    # Processamento e ACK após concluir
     alerta = dados["temperatura"] > 30.0
     registro = {
         "event_id": event_id,
@@ -72,6 +68,10 @@ def resumo():
         "eventos": list(eventos_processados.values()),
         "dlq_detalhes": dlq
     }), 200
+
+@app.route("/", methods=["GET"])
+def index():
+    return resumo()
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=8080)
